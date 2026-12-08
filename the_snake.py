@@ -290,12 +290,8 @@ def show_game_over(score, won=False):
                     raise SystemExit
 
 
-def main():
-    """Запускает основной игровой цикл."""
-    pygame.mixer.pre_init(44100, -16, 2, 256)
-    pygame.init()
-
-    # Загружаем авторские звуки при наличии аудиоустройства.
+def load_sounds():
+    """Загружает авторские звуки при наличии аудиоустройства."""
     try:
         if not pygame.mixer.get_init():
             pygame.mixer.init()
@@ -306,10 +302,26 @@ def main():
         apple_pickup.set_volume(0.7)
         death.set_volume(0.8)
 
+        return apple_pickup, death
+
     except (pygame.error, OSError):
-        # Если звук недоступен, игра продолжает работать без него.
-        apple_pickup = None
-        death = None
+        # Если звук недоступен, игра работает без него.
+        return None, None
+
+
+def play_sound(sound):
+    """Воспроизводит звук, если он доступен."""
+    if sound is not None:
+        sound.play()
+
+
+def main():
+    """Запускает основной игровой цикл."""
+    pygame.mixer.pre_init(44100, -16, 2, 256)
+    pygame.init()
+
+    # Загружаем авторские звуковые эффекты.
+    apple_pickup, death = load_sounds()
 
     snake = Snake()
     apple, stones = create_round(snake)
@@ -334,9 +346,7 @@ def main():
             head_position in snake.positions[1:]
             or head_position in stone_positions
         ):
-            if death is not None:
-                death.play()
-
+            play_sound(death)
             show_game_over(snake.length - 1)
 
             snake.reset()
@@ -347,9 +357,7 @@ def main():
 
         # Проверяем поедание яблока и воспроизводим звук.
         if head_position == apple.position:
-            if apple_pickup is not None:
-                apple_pickup.play()
-
+            play_sound(apple_pickup)
             snake.length += 1
 
             occupied = snake.positions + stone_positions
