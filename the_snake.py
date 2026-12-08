@@ -1,3 +1,4 @@
+
 """Игра «Змейка» с препятствиями и экраном завершения игры.
 
 Добавлены авторские звуковые эффекты поедания яблока и поражения.
@@ -7,7 +8,6 @@
 from random import choice, randint
 
 import pygame
-
 
 # Размеры игрового поля.
 SCREEN_WIDTH, SCREEN_HEIGHT = 640, 480
@@ -21,7 +21,7 @@ DOWN = (0, 1)
 LEFT = (-1, 0)
 RIGHT = (1, 0)
 
-# Цвета (использовал гпт для цветов)
+# Цвета (использовал GPT для подбора цветов).
 BOARD_BACKGROUND_COLOR = (0, 0, 0)
 BORDER_COLOR = (93, 216, 228)
 APPLE_COLOR = (255, 0, 0)
@@ -292,10 +292,10 @@ def show_game_over(score, won=False):
 
 def main():
     """Запускает основной игровой цикл."""
+    pygame.mixer.pre_init(44100, -16, 2, 256)
     pygame.init()
-    pygame.mixer.init()
 
-    # Загружаем звуковые эффекты.
+    # Загружаем авторские звуковые эффекты.
     apple_pickup = pygame.mixer.Sound('sounds/apple_pickup.wav')
     death = pygame.mixer.Sound('sounds/death.wav')
 
