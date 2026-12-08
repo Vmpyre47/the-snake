@@ -263,7 +263,7 @@ def show_game_over(score, won=False):
     else:
         draw_text('Проиграли', 80, APPLE_COLOR, 150)
 
-    draw_text(f'Score: {score}', 48, TEXT_COLOR, 230)
+    draw_text(f'Очки: {score}', 48, TEXT_COLOR, 230)
     draw_text('R - Рестарт', 32, TEXT_COLOR, 320)
     draw_text('ESC - Выход', 32, TEXT_COLOR, 360)
 
