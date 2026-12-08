@@ -1,7 +1,12 @@
-"""Игра «Змейка» с препятствиями и экраном завершения игры."""
+"""Игра «Змейка» с препятствиями и экраном завершения игры.
+
+Добавлены авторские звуковые эффекты поедания яблока и поражения.
+Звуки созданы с помощью Moog Grandmother и синтезаторов Arturia.
+"""
 
 from random import choice, randint
-
+import pygame
+from random import choice, randint
 import pygame
 
 
@@ -286,9 +291,17 @@ def show_game_over(score, won=False):
                     raise SystemExit
 
 
-def main():  # Чуть чуть чатжпт использовал.
+def main():
     """Запускает основной игровой цикл."""
     pygame.init()
+    pygame.mixer.init()
+
+    # Загружаем звуковые эффекты.
+    apple_pickup = pygame.mixer.Sound('sounds/apple_pickup.wav')
+    death = pygame.mixer.Sound('sounds/death.wav')
+
+    apple_pickup.set_volume(0.7)
+    death.set_volume(0.8)
 
     snake = Snake()
     apple, stones = create_round(snake)
@@ -313,6 +326,7 @@ def main():  # Чуть чуть чатжпт использовал.
             head_position in snake.positions[1:]
             or head_position in stone_positions
         ):
+            death.play()
             show_game_over(snake.length - 1)
 
             snake.reset()
@@ -321,8 +335,9 @@ def main():  # Чуть чуть чатжпт использовал.
 
             continue
 
-        # Проверяем поедание яблока.
+        # Проверяем поедание яблока и воспроизводим звук.
         if head_position == apple.position:
+            apple_pickup.play()
             snake.length += 1
 
             occupied = snake.positions + stone_positions
