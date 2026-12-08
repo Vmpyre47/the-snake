@@ -5,11 +5,8 @@
 """
 
 from random import choice, randint
+
 import pygame
-
-
-# Размеры игрового поля.
-SCREEN_WIDTH, SCREEN_HEIGHT = 640, 480
 
 
 # Размеры игрового поля.
