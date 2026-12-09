@@ -7,7 +7,7 @@
 
 from random import choice, randint
 
-import pygame
+import pygame as pg
 
 # Размеры игрового поля.
 SCREEN_WIDTH, SCREEN_HEIGHT = 640, 480
@@ -20,6 +20,23 @@ UP = (0, -1)
 DOWN = (0, 1)
 LEFT = (-1, 0)
 RIGHT = (1, 0)
+DIRECTIONS = (UP, DOWN, LEFT, RIGHT)
+
+# Допустимые изменения направления движения.
+DIRECTION_BY_KEY = {
+    (pg.K_UP, UP): UP,
+    (pg.K_UP, LEFT): UP,
+    (pg.K_UP, RIGHT): UP,
+    (pg.K_DOWN, DOWN): DOWN,
+    (pg.K_DOWN, LEFT): DOWN,
+    (pg.K_DOWN, RIGHT): DOWN,
+    (pg.K_LEFT, LEFT): LEFT,
+    (pg.K_LEFT, UP): LEFT,
+    (pg.K_LEFT, DOWN): LEFT,
+    (pg.K_RIGHT, RIGHT): RIGHT,
+    (pg.K_RIGHT, UP): RIGHT,
+    (pg.K_RIGHT, DOWN): RIGHT,
+}
 
 # Цвета (использовал GPT для подбора цветов).
 BOARD_BACKGROUND_COLOR = (0, 0, 0)
@@ -33,22 +50,31 @@ TEXT_COLOR = (255, 255, 255)
 SPEED = 20
 STONE_COUNT = 8
 
+# Настройки звука.
+APPLE_SOUND_PATH = 'sounds/apple_pickup.wav'
+DEATH_SOUND_PATH = 'sounds/death.wav'
+APPLE_SOUND_VOLUME = 0.7
+DEATH_SOUND_VOLUME = 0.8
+
 # Настройка игрового окна.
-screen = pygame.display.set_mode(
+screen = pg.display.set_mode(
     (SCREEN_WIDTH, SCREEN_HEIGHT), 0, 32
 )
 
-pygame.display.set_caption('Змейка')
-clock = pygame.time.Clock()
+pg.display.set_caption('Змейка')
+clock = pg.time.Clock()
 
 
 def get_free_positions(occupied):
     """Возвращает список свободных клеток игрового поля."""
     free_positions = []
 
-    for x in range(GRID_WIDTH):
-        for y in range(GRID_HEIGHT):
-            position = (x * GRID_SIZE, y * GRID_SIZE)
+    for column_index in range(GRID_WIDTH):
+        for row_index in range(GRID_HEIGHT):
+            position = (
+                column_index * GRID_SIZE,
+                row_index * GRID_SIZE
+            )
 
             if position not in occupied:
                 free_positions.append(position)
@@ -59,32 +85,33 @@ def get_free_positions(occupied):
 class GameObject:
     """Базовый класс для игровых объектов."""
 
-    def __init__(self):
+    def __init__(self, body_color=None):
         """Инициализирует общие атрибуты объекта."""
         self.position = (
             SCREEN_WIDTH // 2,
             SCREEN_HEIGHT // 2
         )
-        self.body_color = None
+        self.body_color = body_color
 
     def draw(self):
         """Отрисовывает игровой объект."""
-        pass
+        raise NotImplementedError(
+            'Метод draw() должен быть переопределён.'
+        )
 
     def draw_cell(self, position):
         """Отрисовывает одну клетку игрового объекта."""
-        rect = pygame.Rect(position, (GRID_SIZE, GRID_SIZE))
-        pygame.draw.rect(screen, self.body_color, rect)
-        pygame.draw.rect(screen, BORDER_COLOR, rect, 1)
+        rect = pg.Rect(position, (GRID_SIZE, GRID_SIZE))
+        pg.draw.rect(screen, self.body_color, rect)
+        pg.draw.rect(screen, BORDER_COLOR, rect, 1)
 
 
 class Apple(GameObject):
     """Класс, описывающий яблоко."""
 
-    def __init__(self, occupied=()):
+    def __init__(self, occupied=(), body_color=APPLE_COLOR):
         """Создаёт яблоко в свободной клетке."""
-        super().__init__()
-        self.body_color = APPLE_COLOR
+        super().__init__(body_color)
         self.randomize_position(occupied)
 
     def randomize_position(self, occupied=()):
@@ -94,8 +121,9 @@ class Apple(GameObject):
         if not free_positions:
             return False
 
-        index = randint(0, len(free_positions) - 1)
-        self.position = free_positions[index]
+        self.position = free_positions[
+            randint(0, len(free_positions) - 1)
+        ]
 
         return True
 
@@ -107,11 +135,10 @@ class Apple(GameObject):
 class Stone(GameObject):
     """Класс, описывающий камень."""
 
-    def __init__(self, position):
+    def __init__(self, position, body_color=STONE_COLOR):
         """Создаёт камень в указанной клетке."""
-        super().__init__()
+        super().__init__(body_color)
         self.position = position
-        self.body_color = STONE_COLOR
 
     def draw(self):
         """Отрисовывает камень."""
@@ -121,25 +148,19 @@ class Stone(GameObject):
 class Snake(GameObject):
     """Класс, описывающий змейку."""
 
-    def __init__(self):
+    def __init__(self, body_color=SNAKE_COLOR):
         """Инициализирует начальное состояние змейки."""
-        super().__init__()
-        self.length = 1
-        self.positions = [self.position]
-        self.direction = RIGHT
-        self.next_direction = None
-        self.body_color = SNAKE_COLOR
-        self.last = None
+        super().__init__(body_color)
+        self.reset(RIGHT)
 
     def get_head_position(self):
         """Возвращает координаты головы змейки."""
         return self.positions[0]
 
-    def update_direction(self):
-        """Обновляет направление движения."""
-        if self.next_direction:
-            self.direction = self.next_direction
-            self.next_direction = None
+    def update_direction(self, next_direction=None):
+        """Обновляет направление движения змейки."""
+        if next_direction is not None:
+            self.direction = next_direction
 
     def move(self):
         """Перемещает змейку на одну клетку."""
@@ -149,60 +170,72 @@ class Snake(GameObject):
         new_x = (head_x + dx * GRID_SIZE) % SCREEN_WIDTH
         new_y = (head_y + dy * GRID_SIZE) % SCREEN_HEIGHT
 
-        new_head = (new_x, new_y)
-
-        self.positions.insert(0, new_head)
-        self.last = None
+        self.positions.insert(0, (new_x, new_y))
 
         if len(self.positions) > self.length:
             self.last = self.positions.pop()
+        else:
+            self.last = None
+
+    def grow(self):
+        """Увеличивает длину змейки после поедания яблока."""
+        self.length += 1
+
+        if self.last is not None:
+            self.positions.append(self.last)
+            self.last = None
 
     def draw(self):
-        """Отрисовывает все сегменты змейки."""
+        """Отрисовывает голову змейки и очищает старый хвост."""
         if self.last is not None:
-            last_rect = pygame.Rect(
+            last_rect = pg.Rect(
                 self.last, (GRID_SIZE, GRID_SIZE)
             )
 
-            pygame.draw.rect(
+            pg.draw.rect(
                 screen, BOARD_BACKGROUND_COLOR, last_rect
             )
 
-        for position in self.positions:
-            self.draw_cell(position)
+        self.draw_cell(self.get_head_position())
 
-    def reset(self):
+    def reset(self, direction=None):
         """Возвращает змейку в начальное состояние."""
         self.length = 1
+
+        self.position = (
+            SCREEN_WIDTH // 2,
+            SCREEN_HEIGHT // 2
+        )
+
         self.positions = [self.position]
-        self.direction = choice([UP, DOWN, LEFT, RIGHT])
-        self.next_direction = None
         self.last = None
+
+        if direction is None:
+            self.direction = choice(DIRECTIONS)
+        else:
+            self.direction = direction
 
 
 def create_stones(snake):
     """Создаёт камни в случайных свободных клетках."""
     stones = []
 
-    x, y = snake.get_head_position()
+    head_x, head_y = snake.get_head_position()
 
     # Не размещаем камни рядом с начальной позицией змейки.
-    occupied = [
-        (x, y),
-        (x + GRID_SIZE, y),
-        (x - GRID_SIZE, y),
-        (x, y + GRID_SIZE),
-        (x, y - GRID_SIZE)
-    ]
+    occupied = (
+        (head_x, head_y),
+        (head_x + GRID_SIZE, head_y),
+        (head_x - GRID_SIZE, head_y),
+        (head_x, head_y + GRID_SIZE),
+        (head_x, head_y - GRID_SIZE)
+    )
 
     free_positions = get_free_positions(occupied)
 
     for _ in range(STONE_COUNT):
         position = choice(free_positions)
-
-        stone = Stone(position)
-        stones.append(stone)
-
+        stones.append(Stone(position))
         free_positions.remove(position)
 
     return stones
@@ -216,43 +249,43 @@ def create_round(snake):
         stone.position for stone in stones
     ]
 
-    apple = Apple(snake.positions + stone_positions)
+    return Apple(snake.positions + stone_positions), stones
 
-    return apple, stones
+
+def quit_game():
+    """Корректно завершает работу игры."""
+    pg.quit()
+    print('Игра завершена пользователем.')
+    raise SystemExit(0)
 
 
 def handle_keys(game_object):
-    """Обрабатывает действия пользователя."""
-    for event in pygame.event.get():
-        if event.type == pygame.QUIT:
-            pygame.quit()
-            raise SystemExit
+    """Обрабатывает действия пользователя и возвращает направление."""
+    next_direction = game_object.direction
 
-        elif event.type == pygame.KEYDOWN:
-            if event.key == pygame.K_UP and game_object.direction != DOWN:
-                game_object.next_direction = UP
+    for event in pg.event.get():
+        if event.type == pg.QUIT:
+            quit_game()
 
-            elif event.key == pygame.K_DOWN and game_object.direction != UP:
-                game_object.next_direction = DOWN
+        elif event.type == pg.KEYDOWN:
+            if event.key == pg.K_ESCAPE:
+                quit_game()
 
-            elif event.key == pygame.K_LEFT and game_object.direction != RIGHT:
-                game_object.next_direction = LEFT
+            next_direction = DIRECTION_BY_KEY.get(
+                (event.key, game_object.direction),
+                next_direction
+            )
 
-            elif event.key == pygame.K_RIGHT and game_object.direction != LEFT:
-                game_object.next_direction = RIGHT
-
-            elif event.key == pygame.K_ESCAPE:
-                pygame.quit()
-                raise SystemExit
+    return next_direction
 
 
-def draw_text(text, size, color, y):
+def draw_text(text, size, color, vertical_position):
     """Выводит текст по центру экрана."""
-    font = pygame.font.Font(None, size)
+    font = pg.font.Font(None, size)
     text_surface = font.render(text, True, color)
 
     text_rect = text_surface.get_rect(
-        center=(SCREEN_WIDTH // 2, y)
+        center=(SCREEN_WIDTH // 2, vertical_position)
     )
 
     screen.blit(text_surface, text_rect)
@@ -271,42 +304,47 @@ def show_game_over(score, won=False):
     draw_text('R - Рестарт', 32, TEXT_COLOR, 320)
     draw_text('ESC - Выход', 32, TEXT_COLOR, 360)
 
-    pygame.display.update()
+    pg.display.update()
 
     while True:
         clock.tick(SPEED)
 
-        for event in pygame.event.get():
-            if event.type == pygame.QUIT:
-                pygame.quit()
-                raise SystemExit
+        for event in pg.event.get():
+            if event.type == pg.QUIT:
+                quit_game()
 
-            elif event.type == pygame.KEYDOWN:
-                if event.key == pygame.K_r:
+            elif event.type == pg.KEYDOWN:
+                if event.key == pg.K_r:
                     return
 
-                elif event.key == pygame.K_ESCAPE:
-                    pygame.quit()
-                    raise SystemExit
+                elif event.key == pg.K_ESCAPE:
+                    quit_game()
+
+
+def load_sound(path, volume):
+    """Загружает отдельный звуковой эффект."""
+    try:
+        sound = pg.mixer.Sound(path)
+    except (pg.error, OSError):
+        return None
+
+    sound.set_volume(volume)
+
+    return sound
 
 
 def load_sounds():
-    """Загружает авторские звуки при наличии аудиоустройства."""
-    try:
-        if not pygame.mixer.get_init():
-            pygame.mixer.init()
+    """Загружает звуки при наличии аудиоустройства."""
+    if not pg.mixer.get_init():
+        try:
+            pg.mixer.init()
+        except (pg.error, OSError):
+            return None, None
 
-        apple_pickup = pygame.mixer.Sound('sounds/apple_pickup.wav')
-        death = pygame.mixer.Sound('sounds/death.wav')
-
-        apple_pickup.set_volume(0.7)
-        death.set_volume(0.8)
-
-        return apple_pickup, death
-
-    except (pygame.error, OSError):
-        # Если звук недоступен, игра работает без него.
-        return None, None
+    return (
+        load_sound(APPLE_SOUND_PATH, APPLE_SOUND_VOLUME),
+        load_sound(DEATH_SOUND_PATH, DEATH_SOUND_VOLUME)
+    )
 
 
 def play_sound(sound):
@@ -315,10 +353,38 @@ def play_sound(sound):
         sound.play()
 
 
+def stop_sound(sound):
+    """Останавливает воспроизведение звука."""
+    if sound is not None:
+        sound.stop()
+
+
+def draw_game(snake, apple, stones):
+    """Отрисовывает игровые объекты и обновляет экран."""
+    snake.draw()
+    apple.draw()
+
+    for stone in stones:
+        stone.draw()
+
+    pg.display.update()
+
+
+def restart_round(snake):
+    """Сбрасывает змейку и подготавливает новую партию."""
+    snake.reset()
+    screen.fill(BOARD_BACKGROUND_COLOR)
+
+    apple, stones = create_round(snake)
+    draw_game(snake, apple, stones)
+
+    return apple, stones
+
+
 def main():
     """Запускает основной игровой цикл."""
-    pygame.mixer.pre_init(44100, -16, 2, 256)
-    pygame.init()
+    pg.mixer.pre_init(44100, -16, 2, 256)
+    pg.init()
 
     # Загружаем авторские звуковые эффекты.
     apple_pickup, death = load_sounds()
@@ -327,12 +393,12 @@ def main():
     apple, stones = create_round(snake)
 
     screen.fill(BOARD_BACKGROUND_COLOR)
+    draw_game(snake, apple, stones)
 
     while True:
         clock.tick(SPEED)
 
-        handle_keys(snake)
-        snake.update_direction()
+        snake.update_direction(handle_keys(snake))
         snake.move()
 
         head_position = snake.get_head_position()
@@ -349,37 +415,29 @@ def main():
             play_sound(death)
             show_game_over(snake.length - 1)
 
-            snake.reset()
-            apple, stones = create_round(snake)
-            screen.fill(BOARD_BACKGROUND_COLOR)
+            # Останавливаем звук смерти перед новой партией.
+            stop_sound(death)
+
+            apple, stones = restart_round(snake)
 
             continue
 
         # Проверяем поедание яблока и воспроизводим звук.
         if head_position == apple.position:
             play_sound(apple_pickup)
-            snake.length += 1
+            snake.grow()
 
             occupied = snake.positions + stone_positions
 
-            # Если свободных клеток больше нет, игрок победил.
+            # Проверяем наличие свободных клеток.
             if not apple.randomize_position(occupied):
                 show_game_over(snake.length - 1, won=True)
 
-                snake.reset()
-                apple, stones = create_round(snake)
-                screen.fill(BOARD_BACKGROUND_COLOR)
+                apple, stones = restart_round(snake)
 
                 continue
 
-        # Отрисовываем игровые объекты.
-        snake.draw()
-        apple.draw()
-
-        for stone in stones:
-            stone.draw()
-
-        pygame.display.update()
+        draw_game(snake, apple, stones)
 
 
 if __name__ == '__main__':
