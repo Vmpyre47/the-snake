@@ -255,7 +255,6 @@ def create_round(snake):
 def quit_game():
     """Корректно завершает работу игры."""
     pg.quit()
-    print('Игра завершена пользователем.')
     raise SystemExit(0)
 
 
